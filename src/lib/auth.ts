@@ -60,7 +60,7 @@ export async function verifyShopkeeperCredentials(
   storedUsername: string,
   storedPasswordHash: string
 ): Promise<boolean> {
-  if (inputUsername !== storedUsername) return false;
+  if (inputUsername.trim().toLowerCase() !== storedUsername.toLowerCase()) return false;
   return bcrypt.compare(inputPassword, storedPasswordHash);
 }
 

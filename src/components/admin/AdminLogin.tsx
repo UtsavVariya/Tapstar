@@ -116,6 +116,9 @@ export default function AdminLogin() {
                 id="admin-username"
                 type="text"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoFocus
                 required
                 value={username}
@@ -141,6 +144,9 @@ export default function AdminLogin() {
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 value={password}
                 onChange={(e) => {

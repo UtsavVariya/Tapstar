@@ -111,6 +111,9 @@ export default function LoginForm({ cardCode, onSuccess }: LoginFormProps) {
               id="username"
               type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -133,6 +136,9 @@ export default function LoginForm({ cardCode, onSuccess }: LoginFormProps) {
               id="password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

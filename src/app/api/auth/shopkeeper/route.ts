@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     const headerList = await headers();
     const forwardedFor = headerList.get('x-forwarded-for');
     const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (headerList.get('x-real-ip') || 'unknown');
-    const rateLimitKey = getRateLimitKey('shopkeeper_login', clientIp);
+    const rateLimitKey = getRateLimitKey('shopkeeper_login', `${clientIp}:${trimmedCardCode}`);
     const { allowed, resetInMs } = await checkRateLimit(rateLimitKey, RATE_LIMITS.login);
 
     if (!allowed) {
