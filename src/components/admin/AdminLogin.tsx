@@ -5,7 +5,11 @@ import { Nfc, Lock, User, Eye, EyeOff, Loader2, ArrowLeft, ShieldCheck, Sparkles
 import Link from 'next/link';
 import { toast } from 'sonner';
 
-export default function AdminLogin() {
+interface AdminLoginProps {
+  accessKey?: string;
+}
+
+export default function AdminLogin({ accessKey }: AdminLoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -32,6 +36,7 @@ export default function AdminLogin() {
         body: JSON.stringify({
           username: username.trim(),
           password,
+          accessKey,
         }),
       });
 

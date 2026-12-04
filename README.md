@@ -56,6 +56,7 @@ Tapstar is a Next.js application for managing NFC and QR business cards, custome
 1. Provision a managed PostgreSQL database and a Node.js host that supports Next.js 16. Configure the production environment variables in the host's secret manager:
    - `DATABASE_URL`: production PostgreSQL connection string (use the provider's pooled URL if required by the host).
    - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: unique production credentials; password must be at least 16 characters.
+   - `ADMIN_ACCESS_KEY` *(optional, recommended)*: secret string so `/admin` returns 404 unless accessed via `/admin?key=<ADMIN_ACCESS_KEY>`.
    - `JWT_SECRET`: a randomly generated secret with at least 32 characters.
    - `NEXT_PUBLIC_APP_URL`: the app's public HTTPS origin, for example `https://cards.example.com` (no path or trailing slash required).
    - `GEMINI_API_KEY` or `OPENAI_API_KEY` *(optional)*: enables live LLM review generation (otherwise built-in category templates are used).

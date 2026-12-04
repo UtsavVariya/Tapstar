@@ -13,6 +13,16 @@ function getJwtSecret(): Uint8Array {
 
 // ─── Admin Auth ───────────────────────────────────────────────
 
+export function verifyAdminAccessKey(suppliedKey?: string): boolean {
+  const configuredKey = process.env.ADMIN_ACCESS_KEY?.trim();
+  if (!configuredKey) return true;
+  if (!suppliedKey || typeof suppliedKey !== 'string') return false;
+
+  const supplied = Buffer.from(suppliedKey.trim());
+  const expected = Buffer.from(configuredKey);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
 export async function verifyAdminCredentials(username: string, password: string): Promise<boolean> {
   const adminUser = process.env.ADMIN_USERNAME;
   const adminPass = process.env.ADMIN_PASSWORD;

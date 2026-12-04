@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { isAdminAuthenticated } from '@/lib/auth';
+import { notFound } from 'next/navigation';
+import { isAdminAuthenticated, verifyAdminAccessKey } from '@/lib/auth';
 import AdminLogin from '@/components/admin/AdminLogin';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 
@@ -15,12 +16,24 @@ export const metadata: Metadata = {
 // Force dynamic rendering since we are checking authentication cookies
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage() {
+interface AdminPageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
   const authenticated = await isAdminAuthenticated();
 
-  if (!authenticated) {
-    return <AdminLogin />;
+  if (authenticated) {
+    return <AdminDashboard />;
   }
 
-  return <AdminDashboard />;
+  const resolvedSearchParams = await searchParams;
+  const rawKey = resolvedSearchParams.key;
+  const accessKey = typeof rawKey === 'string' ? rawKey : undefined;
+
+  if (!verifyAdminAccessKey(accessKey)) {
+    notFound();
+  }
+
+  return <AdminLogin accessKey={accessKey} />;
 }

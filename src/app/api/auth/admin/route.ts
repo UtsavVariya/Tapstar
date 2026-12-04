@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
-import { verifyAdminCredentials, createAdminToken } from '@/lib/auth';
+import { verifyAdminAccessKey, verifyAdminCredentials, createAdminToken } from '@/lib/auth';
 import { checkRateLimit, getRateLimitKey, RATE_LIMITS } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
@@ -37,7 +37,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { username, password } = body;
+    const { username, password, accessKey } = body;
+    if (!verifyAdminAccessKey(typeof accessKey === 'string' ? accessKey : undefined)) {
+      return NextResponse.json(
+        { success: false, error: 'Not found' },
+        { status: 404 }
+      );
+    }
+
     if (!username || !password || typeof username !== 'string' || typeof password !== 'string') {
       return NextResponse.json(
         { success: false, error: 'Username and password are required' },
