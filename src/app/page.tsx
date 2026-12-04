@@ -14,10 +14,10 @@ export default function HomePage() {
             <span className="text-xl font-bold text-slate-900">SmartCard</span>
           </div>
           <Link
-            href="/admin"
+            href="#how-it-works"
             className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-200"
           >
-            Admin Panel
+            How It Works
           </Link>
         </div>
       </header>
@@ -40,8 +40,8 @@ export default function HomePage() {
             and follow your Instagram. All from a single smart card.
           </p>
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Link href="/admin" className="btn-primary text-base">
-              Get Started <ArrowRight className="h-5 w-5" />
+            <Link href="#how-it-works" className="btn-primary text-base">
+              How It Works <ArrowRight className="h-5 w-5" />
             </Link>
             <Link href="#features" className="btn-secondary text-base">
               Explore Features <ArrowRight className="h-5 w-5" />
@@ -84,7 +84,7 @@ export default function HomePage() {
       </section>
 
       {/* How It Works */}
-      <section className="border-t border-slate-100 bg-white py-20">
+      <section id="how-it-works" className="border-t border-slate-100 bg-white py-20">
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="mb-12 text-center text-3xl font-bold text-slate-900">How It Works</h2>
           <div className="grid gap-8 md:grid-cols-3">
