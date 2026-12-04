@@ -47,6 +47,7 @@ export default function AdminDashboard() {
   const [cards, setCards] = useState<CardData[]>([]);
   const [loadingCards, setLoadingCards] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,26 +97,29 @@ export default function AdminDashboard() {
   const fetchCards = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoadingCards(true);
+    setLoadError(null);
 
     try {
       const res = await fetch('/api/cards', {
         credentials: 'include',
       });
 
+      const json = await res.json().catch(() => null);
+
       if (!res.ok) {
-        throw new Error(`Failed to fetch cards (${res.status})`);
+        throw new Error(json?.error || `Failed to fetch cards (${res.status})`);
       }
 
-      const json = await res.json();
       const loadedCards: CardData[] = Array.isArray(json)
         ? json
-        : json.data?.cards || json.data || json.cards || [];
+        : json?.data?.cards || json?.data || json?.cards || [];
 
       setCards(loadedCards);
       if (isRefresh) toast.success('Cards updated');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to load cards';
       console.error('Fetch cards error:', err);
+      setLoadError(msg);
       toast.error(msg);
     } finally {
       setLoadingCards(false);
@@ -756,8 +760,26 @@ export default function AdminDashboard() {
               </div>
             )}
 
+            {/* Error State */}
+            {!loadingCards && loadError && (
+              <div className="card flex flex-col items-center justify-center border-red-200 bg-red-50/50 p-12 text-center">
+                <div className="rounded-2xl bg-red-100 p-4 text-red-600">
+                  <AlertTriangle className="h-10 w-10" />
+                </div>
+                <h3 className="mt-4 text-base font-bold text-slate-900">Could not load cards</h3>
+                <p className="mt-1 text-sm text-red-700 max-w-md">{loadError}</p>
+                <button
+                  onClick={() => void fetchCards(true)}
+                  className="btn-primary mt-4 text-xs"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Try Again</span>
+                </button>
+              </div>
+            )}
+
             {/* Empty State */}
-            {!loadingCards && filteredCards.length === 0 && (
+            {!loadingCards && !loadError && filteredCards.length === 0 && (
               <div className="card flex flex-col items-center justify-center p-12 text-center">
                 <div className="rounded-2xl bg-slate-100 p-4 text-slate-400">
                   <CreditCard className="h-10 w-10" />

@@ -155,7 +155,22 @@ export function formatDate(date: Date | string): string {
 
 // Get full card URL
 export function getCardUrl(cardCode: string): string {
-  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const rawConfigured = (process.env.NEXT_PUBLIC_APP_URL || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
+  const vercelHost = (
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    ''
+  ).trim();
+  const browserOrigin =
+    typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+
+  const configuredUrl =
+    rawConfigured ||
+    (vercelHost ? `https://${vercelHost.replace(/^https?:\/\//i, '')}` : '') ||
+    browserOrigin;
+
   if (!configuredUrl && process.env.NODE_ENV === 'production') {
     throw new Error('NEXT_PUBLIC_APP_URL must be set in production.');
   }

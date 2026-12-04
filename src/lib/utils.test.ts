@@ -52,6 +52,7 @@ test('Google review links must use HTTPS and a supported Google review destinati
 test('card URLs use the configured public origin', () => {
   const previousUrl = process.env.NEXT_PUBLIC_APP_URL;
   const previousNodeEnv = process.env.NODE_ENV;
+  const previousVercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const setEnv = (key: string, value: string | undefined) => {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -60,11 +61,17 @@ test('card URLs use the configured public origin', () => {
   setEnv('NODE_ENV', 'production');
   try {
     assert.equal(getCardUrl('CARD12345678'), 'https://cards.example.com/c/CARD12345678');
+    setEnv('NEXT_PUBLIC_APP_URL', '"https://cards.example.com/"');
+    assert.equal(getCardUrl('CARD12345678'), 'https://cards.example.com/c/CARD12345678');
+    setEnv('NEXT_PUBLIC_APP_URL', undefined);
+    setEnv('VERCEL_PROJECT_PRODUCTION_URL', 'tapstar-woad.vercel.app');
+    assert.equal(getCardUrl('CARD12345678'), 'https://tapstar-woad.vercel.app/c/CARD12345678');
     setEnv('NEXT_PUBLIC_APP_URL', 'http://cards.example.com');
     assert.throws(() => getCardUrl('CARD12345678'), /must use HTTPS/);
   } finally {
     setEnv('NEXT_PUBLIC_APP_URL', previousUrl);
     setEnv('NODE_ENV', previousNodeEnv);
+    setEnv('VERCEL_PROJECT_PRODUCTION_URL', previousVercelProdUrl);
   }
 });
 
