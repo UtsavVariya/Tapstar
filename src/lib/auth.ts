@@ -41,7 +41,7 @@ export async function createAdminToken(): Promise<string> {
   return new jose.SignJWT({ role: 'admin' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('24h')
+    .setExpirationTime('2h')
     .sign(getJwtSecret());
 }
 

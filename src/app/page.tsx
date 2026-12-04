@@ -127,8 +127,14 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-100 bg-white py-8">
-        <div className="mx-auto max-w-6xl px-4 text-center text-sm text-slate-400">
-          © {new Date().getFullYear()} SmartCard. NFC & QR Powered Business Reviews.
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-center text-sm text-slate-400 sm:flex-row">
+          <span>© {new Date().getFullYear()} SmartCard. NFC & QR Powered Business Reviews.</span>
+          <Link
+            href="/admin"
+            className="text-xs text-slate-400 transition-colors hover:text-slate-600"
+          >
+            Admin
+          </Link>
         </div>
       </footer>
     </div>
