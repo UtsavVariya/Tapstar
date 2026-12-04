@@ -6,13 +6,13 @@ import { prisma } from '@/lib/prisma';
 import EditPage from '@/components/edit/EditPage';
 
 interface PageProps {
-  params: {
+  params: Promise<{
     card_code: string;
-  };
+  }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { card_code } = await Promise.resolve(params);
+  const { card_code } = await params;
 
   try {
     const card = await prisma.card.findUnique({
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function EditCardRoute({ params }: PageProps) {
-  const { card_code } = await Promise.resolve(params);
+  const { card_code } = await params;
 
   let card = null;
   try {
@@ -65,7 +65,7 @@ export default async function EditCardRoute({ params }: PageProps) {
           </div>
           <h1 className="text-2xl font-bold text-slate-900 mb-2">Card Not Found</h1>
           <p className="text-sm text-slate-600 mb-6">
-            We couldn't find a card matching code{' '}
+            We couldn&apos;t find a card matching code{' '}
             <span className="font-mono font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
               {card_code}
             </span>

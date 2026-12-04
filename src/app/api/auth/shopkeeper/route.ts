@@ -16,7 +16,18 @@ export async function POST(request: NextRequest) {
 
     const { card_code, username, password } = body;
 
-    if (!card_code || !username || !password) {
+    if (
+      typeof card_code !== 'string' ||
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      !card_code.trim() ||
+      !username.trim() ||
+      !password ||
+      card_code.length > 32 ||
+      username.length > 64 ||
+      password.length > 128 ||
+      password.length < 1
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -26,16 +37,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const trimmedCardCode = String(card_code).trim();
-    const trimmedUsername = String(username).trim();
-    const strPassword = String(password);
+    const trimmedCardCode = card_code.trim().toUpperCase();
+    const trimmedUsername = username.trim();
+    const strPassword = password;
 
     // Rate limiting by client IP + card_code
-    const headerList = headers();
+    const headerList = await headers();
     const forwardedFor = headerList.get('x-forwarded-for');
     const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (headerList.get('x-real-ip') || 'unknown');
-    const rateLimitKey = getRateLimitKey('shopkeeper_login', `${clientIp}:${trimmedCardCode}`);
-    const { allowed, resetInMs } = checkRateLimit(rateLimitKey, RATE_LIMITS.login);
+    const rateLimitKey = getRateLimitKey('shopkeeper_login', clientIp);
+    const { allowed, resetInMs } = await checkRateLimit(rateLimitKey, RATE_LIMITS.login);
 
     if (!allowed) {
       const retryAfterSeconds = Math.ceil(resetInMs / 1000);

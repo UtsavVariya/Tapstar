@@ -7,11 +7,9 @@ function escapeCsv(value: unknown): string {
   if (value === null || value === undefined) {
     return '';
   }
-  const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  const raw = String(value);
+  const safe = /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export async function GET() {
@@ -32,7 +30,6 @@ export async function GET() {
       'card_code',
       'full_url',
       'username',
-      'password_hash',
       'shop_name',
       'status',
       'scan_count',
@@ -42,7 +39,6 @@ export async function GET() {
       escapeCsv(card.card_code),
       escapeCsv(getCardUrl(card.card_code)),
       escapeCsv(card.username),
-      escapeCsv(card.password_hash),
       escapeCsv(card.shop_name || ''),
       escapeCsv(card.is_configured ? 'configured' : 'unconfigured'),
       escapeCsv(card.scan_count),

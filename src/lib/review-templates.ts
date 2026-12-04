@@ -1,93 +1,222 @@
-// Rich category-specific fallback templates for when no AI API key is configured.
-// These generate natural-sounding 5-star reviews per business category.
+// Category-specific fallback templates used when no AI API key is configured
+// or if an upstream AI request fails.
 
-interface ReviewTemplate {
-  patterns: string[];
+interface ReviewTemplateSet {
+  quality: string[];
+  service: string[];
+  punchy: string[];
+  value: string[];
 }
 
-const categoryTemplates: Record<string, ReviewTemplate> = {
+const categoryTemplates: Record<string, ReviewTemplateSet> = {
   salon: {
-    patterns: [
-      'Amazing experience at {shop}! The haircut was exactly what I wanted. Highly skilled staff and great attention to detail. Will definitely come back!',
-      'Best {category} in town! The team at {shop} is so friendly and professional. Quick service and the result was perfect. Love this place!',
-      '{shop} never disappoints! Top-notch grooming services every single time. The ambiance is fantastic and prices are very reasonable.',
-      'Had the best styling session at {shop}. The staff really knows their craft. Super clean, welcoming vibe, and amazing results. 10/10 recommend!',
-      'Went to {shop} for the first time and I\'m impressed! Excellent {category} service with attention to every detail. My go-to spot now!',
-      'The team at {shop} is incredibly talented. Got compliments on my new look all day! Best {category} experience I\'ve ever had.',
+    quality: [
+      'Amazing experience at {shop}! The {keywords} turned out even better than I expected. Clean studio and great attention to detail.',
+      'Really impressed with the grooming quality at {shop}. My {keywords} was done with real care and precision.',
+    ],
+    service: [
+      'The staff at {shop} are super polite, welcoming, and fast. They listened carefully and made me feel comfortable right away.',
+      'Friendly team and zero waiting hassle at {shop}. Warm atmosphere and professional {category} service from start to finish.',
+    ],
+    punchy: [
+      'Best {category} in town! {shop} never disappoints—highly recommend for {keywords}.',
+      '10/10 experience at {shop}! Walked out feeling fresh and confident. Definitely my go-to spot.',
+    ],
+    value: [
+      'Great value for money at {shop}. Top-notch {keywords}, spotless place, and fair prices. Will definitely visit again!',
+      'Worth every rupee at {shop}! Consistent quality and reasonable pricing—already planning my next visit.',
     ],
   },
   restaurant: {
-    patterns: [
-      'Absolutely loved the food at {shop}! Every dish was fresh and flavorful. The ambiance is cozy and the staff is super welcoming. Must visit!',
-      '{shop} is hands down the best {category} nearby. Delicious menu, quick service, and great portions. Perfect for family dinners and date nights!',
-      'Can\'t get enough of {shop}! The {keywords} here are out of this world. Great value for money and the service is always on point.',
-      'Amazing dining experience at {shop}. The food is consistently delicious, the staff is courteous, and the prices are very fair. Highly recommend!',
-      '{shop} has become our favorite spot! Whether it\'s breakfast or dinner, the quality never drops. Love their {keywords}. A gem!',
-      'First time at {shop} and already planning my next visit! The flavors are incredible and the portion sizes are generous. Must try!',
+    quality: [
+      'Loved the food at {shop}! Everything we tried—especially the {keywords}—was fresh, hot, and full of flavor.',
+      'Fantastic taste and generous portions at {shop}. You can really tell they use quality ingredients.',
+    ],
+    service: [
+      'Quick service and super courteous staff at {shop}. The cozy ambiance made our visit even more enjoyable.',
+      'Warm hospitality at {shop}! Our order arrived quickly and the staff checked in without being intrusive.',
+    ],
+    punchy: [
+      'Hands down one of the best spots around! {shop} nailed the {keywords}. Must visit!',
+      'Delicious food and great vibes at {shop}! Easily a 5-star experience every time.',
+    ],
+    value: [
+      'Great value for money at {shop}. Tasty {keywords}, comfortable seating, and reasonable prices. Will be back soon!',
+      'Worth every bit at {shop}! Amazing flavors at fair prices—our whole group left happy and full.',
     ],
   },
   'clothing store': {
-    patterns: [
-      'Great collection at {shop}! Found exactly what I was looking for. Trendy styles at affordable prices. The staff was super helpful too!',
-      '{shop} is my go-to for {keywords}. Amazing quality, latest trends, and the prices are unbeatable. Always leave happy with my purchases!',
-      'Love shopping at {shop}! Their collection is always fresh and stylish. The staff helps you find the perfect outfit. Highly recommended!',
-      'Best {category} in the area! {shop} has an incredible selection of {keywords}. Great quality and the fitting rooms are spacious and clean.',
-      '{shop} never fails to impress with their trendy collection. Fair pricing, friendly service, and always something new to discover!',
-      'Visited {shop} looking for something specific and found even more! Their range of {keywords} is impressive. Will definitely return!',
+    quality: [
+      'Great collection at {shop}! Found stylish, well-made pieces with nice fabric quality and plenty of {keywords}.',
+      'Impressed by the variety and stitching quality at {shop}. Everything looks fresh and carefully curated.',
+    ],
+    service: [
+      'The staff at {shop} were patient and genuinely helpful in picking the right sizes and styles. Pleasant shopping experience!',
+      'Welcoming store with organized racks and polite staff who make shopping at {shop} effortless.',
+    ],
+    punchy: [
+      'My new favorite {category}! {shop} has awesome {keywords}. Definitely worth checking out!',
+      'Stylish outfits and great vibes at {shop}! Walked in to browse and left with bags.',
+    ],
+    value: [
+      'Awesome value for money at {shop}! Trendy {keywords} at prices that don’t break the bank. Will shop here again!',
+      'Great quality for the price at {shop}. Fair rates, fresh styles, and I will gladly come back.',
     ],
   },
   electronics: {
-    patterns: [
-      '{shop} has the best deals on electronics! Great range of products, genuine items, and the staff is very knowledgeable. Highly recommend!',
-      'Bought my new gadget from {shop} and the experience was seamless. Competitive prices, expert advice, and great after-sales support!',
-      'Amazing {category} store! {shop} offers genuine products at fair prices. The staff is helpful without being pushy. My trusted tech shop!',
-      '{shop} is the best place for {keywords}. Excellent variety, honest pricing, and the team really knows their stuff. Always my first choice!',
-      'Great service at {shop}! They helped me choose the perfect product within my budget. Reliable store with authentic {keywords}. Love it!',
-      'Impressed with {shop}! Wide selection, competitive prices, and they actually care about customer satisfaction. Best {category} shop around!',
+    quality: [
+      'Picked up genuine {keywords} from {shop} and everything works flawlessly. Great selection of authentic products.',
+      'Reliable {category} store! {shop} stocks quality brands and makes sure everything is tested properly.',
+    ],
+    service: [
+      'Very knowledgeable and polite staff at {shop}. They explained every feature clearly and got me set up fast.',
+      'Honest advice and quick billing at {shop}. Zero pushiness—just helpful guidance.',
+    ],
+    punchy: [
+      'Best place for {keywords}! {shop} is trustworthy, fast, and hassle-free. Highly recommended!',
+      'Smooth tech shopping at {shop}! Genuine products and awesome support—5 stars.',
+    ],
+    value: [
+      'Competitive pricing and solid after-sales support at {shop}. Great value for money—I will definitely come back!',
+      'Got a great deal on {keywords} at {shop}. Transparent pricing and worth recommending to friends.',
     ],
   },
   clinic: {
-    patterns: [
-      'Excellent care at {shop}! The doctor is very thorough and the staff is warm and professional. Clean facility and minimal wait times. Highly recommend!',
-      '{shop} provides top-quality healthcare. The doctor listens carefully and explains everything clearly. Very comfortable and trustworthy experience.',
-      'Best {category} experience! {shop} has a wonderful team. They make you feel at ease and provide excellent treatment. Highly recommended!',
-      'I trust {shop} completely with my health. Professional staff, clean environment, and the doctor is truly knowledgeable. Worth every visit!',
-      '{shop} stands out for their patient care. Short waiting times, friendly reception, and the doctor is incredibly attentive. Five stars!',
-      'Had a great experience at {shop}. The facilities are modern and clean, and the medical advice was thorough and helpful. Definitely coming back!',
+    quality: [
+      'Very thorough care at {shop}. The doctor listened carefully, explained everything clearly, and made the treatment reassuring.',
+      'Clean, modern {category} with attentive care. Left {shop} feeling confident and well looked after.',
+    ],
+    service: [
+      'Minimal wait time and a calm, welcoming staff at {shop}. Everyone was courteous and well organized.',
+      'Gentle, patient, and respectful team at {shop}. Booking and check-in were smooth and quick.',
+    ],
+    punchy: [
+      'Truly trustworthy care at {shop}! Clean facility and caring staff—highly recommend.',
+      'Best {category} experience I have had! Thank you to the wonderful team at {shop}.',
+    ],
+    value: [
+      'Clear consultation and fair fees at {shop}. Honest guidance with zero unnecessary extras—gladly recommend.',
+      'Professional {keywords} at very reasonable charges at {shop}. Will definitely return whenever needed.',
     ],
   },
   gym: {
-    patterns: [
-      '{shop} is the best gym in town! Great equipment, clean facilities, and the trainers are motivating and professional. Love working out here!',
-      'Amazing fitness center! {shop} has everything you need — modern machines, group classes, and a supportive community. Highly recommended!',
-      'Joined {shop} recently and it\'s been life-changing. The trainers create personalized plans and the vibe is incredibly motivating!',
-      '{shop} offers excellent value for money. Top-notch equipment, spotless facilities, and the staff genuinely cares about your progress!',
-      'Best decision I made was joining {shop}. Great atmosphere, knowledgeable trainers, and the results speak for themselves. 5 stars!',
-      'Love the energy at {shop}! Whether you\'re a beginner or advanced, the trainers make sure you get the most out of every session.',
+    quality: [
+      'Well-maintained equipment and spotless workout floor at {shop}. Everything you need for {keywords} is right here.',
+      'Great setup at {shop}! Clean machines, good ventilation, and plenty of space even during busy hours.',
+    ],
+    service: [
+      'Supportive trainers and an encouraging atmosphere at {shop}. Staff keep things clean, safe, and welcoming.',
+      'Friendly coaches at {shop} who actually check your form and help you stay consistent.',
+    ],
+    punchy: [
+      'Love working out at {shop}! Great energy, awesome {keywords}, and real results!',
+      'Best {category} around! {shop} makes it easy to stay motivated every single day.',
+    ],
+    value: [
+      'Great membership value at {shop}. Modern gear, clean space, and helpful trainers—happy to renew here!',
+      'Totally worth the fee at {shop}! Top equipment and supportive vibe that keeps me coming back.',
+    ],
+  },
+  bakery: {
+    quality: [
+      'Freshly baked goodness every time at {shop}! Their {keywords} are soft, rich, and clearly made with care.',
+      'Everything at {shop} tastes homemade and fresh out of the oven. Loved the texture and flavor!',
+    ],
+    service: [
+      'Sweetest staff and fast counter service at {shop}. The whole place smells amazing the moment you walk in.',
+      'Polite service, neat packaging, and quick pickup at {shop}. Always a pleasant stop.',
+    ],
+    punchy: [
+      'Pure delight at {shop}! Best {keywords} in the neighborhood—you have to try it!',
+      '5 stars for {shop}! Fresh bakes and unbeatable taste every single visit.',
+    ],
+    value: [
+      'Great portions and fair prices for fresh {keywords} at {shop}. Will definitely order from here again!',
+      'Worth every bite at {shop}! Quality bakes at reasonable rates—already craving my next visit.',
     ],
   },
   default: {
-    patterns: [
-      'Wonderful experience at {shop}! The team is professional, friendly, and truly cares about their customers. Highly recommend their {category} services!',
-      '{shop} exceeded my expectations! Great quality, fair pricing, and the staff is super helpful. Will definitely visit again and recommend to friends!',
-      'Best {category} experience I\'ve had! {shop} delivers excellent service with a personal touch. Clean, welcoming, and worth every penny!',
-      'I\'m so glad I found {shop}! Their {keywords} are top-notch and the customer service is outstanding. A truly 5-star experience every time!',
-      '{shop} is a hidden gem! Professional team, great results, and they go above and beyond for their customers. Absolutely love this place!',
-      'Consistently great experience at {shop}. The quality of {keywords} is unmatched in the area. Friendly staff and great value for money!',
+    quality: [
+      'Had a wonderful experience at {shop}! Great quality {keywords} and real attention to detail throughout.',
+      '{shop} really exceeded my expectations. Everything was neat, well done, and handled professionally.',
+    ],
+    service: [
+      'Polite, helpful staff and quick service at {shop}. They made the whole visit easy and welcoming.',
+      'Warm customer care at {shop}! The team was friendly, attentive, and respectful of my time.',
+    ],
+    punchy: [
+      'Highly recommend {shop}! Consistently great {category} experience—definitely 5 stars.',
+      'So glad I visited {shop}! Awesome {keywords} and a genuinely pleasant vibe.',
+    ],
+    value: [
+      'Great value for money at {shop}. Honest pricing, quality {keywords}, and I will gladly visit again!',
+      'Worth every penny at {shop}! Reliable quality and friendly service—my go-to place from now on.',
     ],
   },
 };
 
-function getRandomSubset<T>(array: T[], count: number): T[] {
-  const shuffled = [...array].sort(() => 0.5 - Math.random());
-  return shuffled.slice(0, count);
+export function normalizeCategory(category: string): string {
+  const lower = (category || '').toLowerCase().trim();
+  const mappings: Record<string, string> = {
+    salon: 'salon',
+    barber: 'salon',
+    'beauty parlor': 'salon',
+    spa: 'salon',
+    'hair salon': 'salon',
+    "men's salon": 'salon',
+    restaurant: 'restaurant',
+    cafe: 'restaurant',
+    bistro: 'restaurant',
+    food: 'restaurant',
+    dhaba: 'restaurant',
+    hotel: 'restaurant',
+    bakery: 'bakery',
+    cake: 'bakery',
+    pastry: 'bakery',
+    clothing: 'clothing store',
+    'clothing store': 'clothing store',
+    fashion: 'clothing store',
+    boutique: 'clothing store',
+    garments: 'clothing store',
+    apparel: 'clothing store',
+    electronics: 'electronics',
+    'mobile shop': 'electronics',
+    'computer shop': 'electronics',
+    gadgets: 'electronics',
+    clinic: 'clinic',
+    hospital: 'clinic',
+    dental: 'clinic',
+    doctor: 'clinic',
+    medical: 'clinic',
+    pharmacy: 'clinic',
+    gym: 'gym',
+    fitness: 'gym',
+    yoga: 'gym',
+    crossfit: 'gym',
+  };
+
+  for (const [key, value] of Object.entries(mappings)) {
+    if (lower.includes(key)) return value;
+  }
+  return 'default';
 }
 
-function fillTemplate(template: string, shopName: string, category: string, keywords: string): string {
+function pickOne(options: string[]): string {
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+function fillTemplate(
+  template: string,
+  shopName: string,
+  category: string,
+  keywords: string
+): string {
+  const cleanCategory = category.trim() || 'business';
+  const cleanKeywords = keywords.trim() || cleanCategory.toLowerCase();
   return template
     .replace(/\{shop\}/g, shopName)
-    .replace(/\{category\}/g, category.toLowerCase())
-    .replace(/\{keywords\}/g, keywords || category.toLowerCase());
+    .replace(/\{category\}/g, cleanCategory.toLowerCase())
+    .replace(/\{keywords\}/g, cleanKeywords);
 }
 
 export function generateFallbackReviews(
@@ -95,62 +224,13 @@ export function generateFallbackReviews(
   businessCategory: string,
   keywords: string
 ): string[] {
-  const categoryKey = businessCategory.toLowerCase();
-  const templates = categoryTemplates[categoryKey] || categoryTemplates.default;
+  const normalized = normalizeCategory(businessCategory);
+  const set = categoryTemplates[normalized] || categoryTemplates.default;
 
-  // Pick 4 random reviews from the category's patterns
-  const selected = getRandomSubset(templates.patterns, 4);
-
-  // If we don't have 4 unique patterns, supplement from default
-  if (selected.length < 4) {
-    const defaults = getRandomSubset(categoryTemplates.default.patterns, 4 - selected.length);
-    selected.push(...defaults);
-  }
-
-  return selected.map((template) => fillTemplate(template, shopName, businessCategory, keywords));
-}
-
-// Map common category names to their template keys
-export function normalizeCategory(category: string): string {
-  const lower = category.toLowerCase().trim();
-  const mappings: Record<string, string> = {
-    'salon': 'salon',
-    'barber': 'salon',
-    'beauty parlor': 'salon',
-    'spa': 'salon',
-    'hair salon': 'salon',
-    "men's salon": 'salon',
-    'restaurant': 'restaurant',
-    'cafe': 'restaurant',
-    'bistro': 'restaurant',
-    'food': 'restaurant',
-    'dhaba': 'restaurant',
-    'hotel': 'restaurant',
-    'bakery': 'restaurant',
-    'clothing': 'clothing store',
-    'clothing store': 'clothing store',
-    'fashion': 'clothing store',
-    'boutique': 'clothing store',
-    'garments': 'clothing store',
-    'apparel': 'clothing store',
-    'electronics': 'electronics',
-    'mobile shop': 'electronics',
-    'computer shop': 'electronics',
-    'gadgets': 'electronics',
-    'clinic': 'clinic',
-    'hospital': 'clinic',
-    'dental': 'clinic',
-    'doctor': 'clinic',
-    'medical': 'clinic',
-    'pharmacy': 'clinic',
-    'gym': 'gym',
-    'fitness': 'gym',
-    'yoga': 'gym',
-    'crossfit': 'gym',
-  };
-
-  for (const [key, value] of Object.entries(mappings)) {
-    if (lower.includes(key)) return value;
-  }
-  return 'default';
+  return [
+    fillTemplate(pickOne(set.quality), shopName, businessCategory, keywords),
+    fillTemplate(pickOne(set.service), shopName, businessCategory, keywords),
+    fillTemplate(pickOne(set.punchy), shopName, businessCategory, keywords),
+    fillTemplate(pickOne(set.value), shopName, businessCategory, keywords),
+  ];
 }

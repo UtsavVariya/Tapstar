@@ -1,20 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated, verifyShopkeeperToken } from '@/lib/auth';
-import { formatWhatsAppUrl, formatInstagramUrl, getCardUrl } from '@/lib/utils';
+import {
+  formatWhatsAppUrl,
+  formatInstagramUrl,
+  getCardUrl,
+  isValidGoogleReviewUrl,
+  isValidInstagramUrl,
+  isValidLogoUrl,
+  isValidWhatsAppUrl,
+} from '@/lib/utils';
+import { safeCardSelect } from '@/lib/safe-card-select';
 
 interface RouteContext {
-  params: {
+  params: Promise<{
     card_code: string;
-  };
+  }>;
 }
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
-    const cardCode = decodeURIComponent(params.card_code).trim();
+    const { card_code } = await params;
+    const cardCode = decodeURIComponent(card_code).trim();
+
+    const isAdmin = await isAdminAuthenticated();
+    let isAuthorizedShopkeeper = false;
+    if (!isAdmin) {
+      const authHeader = request.headers.get('authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        const payload = await verifyShopkeeperToken(authHeader.substring(7).trim());
+        isAuthorizedShopkeeper =
+          payload?.cardCode.toUpperCase() === cardCode.toUpperCase();
+      }
+    }
+    if (!isAdmin && !isAuthorizedShopkeeper) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Card owner or admin access required.' },
+        { status: 401 }
+      );
+    }
 
     const card = await prisma.card.findUnique({
       where: { card_code: cardCode },
+      select: safeCardSelect,
     });
 
     if (!card) {
@@ -24,35 +52,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    // Check if tracking should be bypassed (e.g. for preview / edit page fetches)
-    const searchParams = request.nextUrl.searchParams;
-    const shouldTrack =
-      searchParams.get('track') !== 'false' &&
-      searchParams.get('no_track') !== 'true';
-
-    let activeCard = card;
-
-    if (shouldTrack) {
-      const userAgent = request.headers.get('user-agent') || null;
-
-      const [updatedCard] = await prisma.$transaction([
-        prisma.card.update({
-          where: { id: card.id },
-          data: { scan_count: { increment: 1 } },
-        }),
-        prisma.cardEvent.create({
-          data: {
-            card_id: card.id,
-            event_type: 'scan',
-            user_agent: userAgent,
-          },
-        }),
-      ]);
-
-      activeCard = updatedCard;
-    }
-
-    const { password_hash: _, ...safeCard } = activeCard;
+    const safeCard = card;
 
     const formattedCard = {
       ...safeCard,
@@ -81,7 +81,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   try {
-    const cardCode = decodeURIComponent(params.card_code).trim();
+    const { card_code } = await params;
+    const cardCode = decodeURIComponent(card_code).trim();
 
     // 1. Authorization check: Admin token OR valid shopkeeper token for this card
     const isAdmin = await isAdminAuthenticated();
@@ -133,10 +134,67 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       shop_name,
       business_category,
       keywords,
+      logo_url,
       google_review_url,
       whatsapp_url,
       instagram_url,
     } = body;
+
+    const textFields: [string, unknown, number][] = [
+      ['shop_name', shop_name, 120],
+      ['business_category', business_category, 80],
+      ['keywords', keywords, 500],
+      ['logo_url', logo_url, 2048],
+      ['google_review_url', google_review_url, 2048],
+      ['whatsapp_url', whatsapp_url, 2048],
+      ['instagram_url', instagram_url, 2048],
+    ];
+    for (const [field, value, maxLength] of textFields) {
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        return NextResponse.json({ success: false, error: `${field} must be text` }, { status: 400 });
+      }
+      if (typeof value === 'string' && value.length > maxLength) {
+        return NextResponse.json(
+          { success: false, error: `${field} must be ${maxLength} characters or fewer` },
+          { status: 400 }
+        );
+      }
+    }
+    if (
+      logo_url !== undefined &&
+      logo_url !== null &&
+      String(logo_url).trim() &&
+      !isValidLogoUrl(String(logo_url))
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Enter a valid HTTPS logo image URL' },
+        { status: 400 }
+      );
+    }
+    if (
+      google_review_url !== undefined &&
+      google_review_url !== null &&
+      String(google_review_url).trim() &&
+      !isValidGoogleReviewUrl(String(google_review_url))
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Enter a valid HTTPS Google review link' },
+        { status: 400 }
+      );
+    }
+
+    const nextShopName =
+      shop_name === undefined ? existingCard.shop_name : String(shop_name || '').trim() || null;
+    const nextGoogleReviewUrl =
+      google_review_url === undefined
+        ? existingCard.google_review_url
+        : String(google_review_url || '').trim() || null;
+    if (!nextShopName || !nextGoogleReviewUrl || !isValidGoogleReviewUrl(nextGoogleReviewUrl)) {
+      return NextResponse.json(
+        { success: false, error: 'A business name and valid HTTPS Google review link are required' },
+        { status: 400 }
+      );
+    }
 
     // 4. Format contact URLs using utility functions
     const formattedWhatsapp =
@@ -153,16 +211,32 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
           : null
         : existingCard.instagram_url;
 
+    if (
+      formattedWhatsapp &&
+      whatsapp_url !== undefined &&
+      !isValidWhatsAppUrl(formattedWhatsapp)
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Enter a valid WhatsApp number or HTTPS link' },
+        { status: 400 }
+      );
+    }
+    if (
+      formattedInstagram &&
+      instagram_url !== undefined &&
+      !isValidInstagramUrl(formattedInstagram)
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'Enter a valid Instagram username or HTTPS link' },
+        { status: 400 }
+      );
+    }
+
     // 5. Update card in database
     const updatedCard = await prisma.card.update({
       where: { id: existingCard.id },
       data: {
-        shop_name:
-          shop_name !== undefined
-            ? shop_name
-              ? String(shop_name).trim()
-              : null
-            : existingCard.shop_name,
+        shop_name: nextShopName,
         business_category:
           business_category !== undefined
             ? business_category
@@ -175,19 +249,21 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
               ? String(keywords).trim()
               : null
             : existingCard.keywords,
-        google_review_url:
-          google_review_url !== undefined
-            ? google_review_url
-              ? String(google_review_url).trim()
+        logo_url:
+          logo_url !== undefined
+            ? logo_url
+              ? String(logo_url).trim() || null
               : null
-            : existingCard.google_review_url,
+            : existingCard.logo_url,
+        google_review_url: nextGoogleReviewUrl,
         whatsapp_url: formattedWhatsapp,
         instagram_url: formattedInstagram,
         is_configured: true,
       },
+      select: safeCardSelect,
     });
 
-    const { password_hash: _, ...safeCard } = updatedCard;
+    const safeCard = updatedCard;
 
     const formattedCard = {
       ...safeCard,
@@ -225,7 +301,8 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const cardCode = decodeURIComponent(params.card_code).trim();
+    const { card_code } = await params;
+    const cardCode = decodeURIComponent(card_code).trim();
 
     const card = await prisma.card.findUnique({
       where: { card_code: cardCode },

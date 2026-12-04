@@ -6,11 +6,11 @@ import { checkRateLimit, getRateLimitKey, RATE_LIMITS } from '@/lib/rate-limit';
 export async function POST(request: NextRequest) {
   try {
     // 1. Rate limiting by client IP
-    const headerList = headers();
+    const headerList = await headers();
     const forwardedFor = headerList.get('x-forwarded-for');
     const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (headerList.get('x-real-ip') || 'unknown');
     const rateLimitKey = getRateLimitKey('admin_login', clientIp);
-    const { allowed, resetInMs } = checkRateLimit(rateLimitKey, RATE_LIMITS.adminLogin);
+    const { allowed, resetInMs } = await checkRateLimit(rateLimitKey, RATE_LIMITS.adminLogin);
 
     if (!allowed) {
       const retryAfterSeconds = Math.ceil(resetInMs / 1000);
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Verify admin credentials against environment variables
-    const isValid = await verifyAdminCredentials(username.trim(), password.trim());
+    const isValid = await verifyAdminCredentials(username.trim(), password);
     if (!isValid) {
       return NextResponse.json(
         { success: false, error: 'Invalid username or password' },
@@ -62,7 +62,6 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         message: 'Admin authenticated successfully',
-        token,
       },
       { status: 200 }
     );

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated, hashPassword } from '@/lib/auth';
 import { getCardUrl } from '@/lib/utils';
+import { safeCardSelect } from '@/lib/safe-card-select';
 
 export async function GET() {
   try {
@@ -14,10 +15,11 @@ export async function GET() {
     }
 
     const cards = await prisma.card.findMany({
+      select: safeCardSelect,
       orderBy: { created_at: 'desc' },
     });
 
-    const safeCards = cards.map(({ password_hash, ...card }) => ({
+    const safeCards = cards.map((card) => ({
       ...card,
       created_at: card.created_at.toISOString(),
       updated_at: card.updated_at.toISOString(),
@@ -61,7 +63,14 @@ export async function POST(request: NextRequest) {
 
     const { card_code, username, password } = body;
 
-    if (!card_code || !username || !password) {
+    if (
+      typeof card_code !== 'string' ||
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      !card_code.trim() ||
+      !username.trim() ||
+      !password
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -71,13 +80,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cleanCode = String(card_code).trim().toUpperCase();
-    const cleanUsername = String(username).trim();
-    const cleanPassword = String(password);
+    const cleanCode = card_code.trim().toUpperCase();
+    const cleanUsername = username.trim();
+    const cleanPassword = password;
 
     if (!cleanCode || !cleanUsername || !cleanPassword) {
       return NextResponse.json(
         { success: false, error: 'Card code, username, and password cannot be empty' },
+        { status: 400 }
+      );
+    }
+    if (!/^[A-Z0-9_-]{8,32}$/.test(cleanCode) || cleanUsername.length > 64) {
+      return NextResponse.json(
+        { success: false, error: 'Card code or username has an invalid format' },
+        { status: 400 }
+      );
+    }
+    if (cleanPassword.length < 12 || cleanPassword.length > 128) {
+      return NextResponse.json(
+        { success: false, error: 'Card password must be between 12 and 128 characters' },
         { status: 400 }
       );
     }
@@ -104,9 +125,10 @@ export async function POST(request: NextRequest) {
         username: cleanUsername,
         password_hash,
       },
+      select: safeCardSelect,
     });
 
-    const { password_hash: _, ...safeCard } = newCard;
+    const safeCard = newCard;
 
     return NextResponse.json(
       {

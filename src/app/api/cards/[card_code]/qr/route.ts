@@ -4,14 +4,15 @@ import { prisma } from '@/lib/prisma';
 import { getCardUrl } from '@/lib/utils';
 
 interface RouteContext {
-  params: {
+  params: Promise<{
     card_code: string;
-  };
+  }>;
 }
 
 export async function GET(request: NextRequest, { params }: RouteContext) {
   try {
-    const cardCode = decodeURIComponent(params.card_code).trim();
+    const { card_code } = await params;
+    const cardCode = decodeURIComponent(card_code).trim();
 
     // Verify that the card exists
     const card = await prisma.card.findUnique({

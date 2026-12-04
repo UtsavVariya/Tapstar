@@ -1,19 +1,19 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Nfc, AlertCircle, Clock, ArrowLeft, Home } from 'lucide-react';
+import { AlertCircle, Clock, ArrowLeft, Home } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import { CardData } from '@/types';
+import { CustomerCardData } from '@/types';
 import { formatDate } from '@/lib/utils';
 import ShopkeeperSetup from '@/components/customer/ShopkeeperSetup';
 import CustomerSmartPage from '@/components/customer/CustomerSmartPage';
 
 interface PageProps {
-  params: { card_code: string } | Promise<{ card_code: string }>;
+  params: Promise<{ card_code: string }>;
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
-  const resolvedParams = await Promise.resolve(props.params);
+  const resolvedParams = await props.params;
   const card_code = resolvedParams.card_code;
 
   try {
@@ -39,18 +39,18 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     const category = card.business_category ? ` - ${card.business_category}` : '';
 
     return {
-      title: `${shopName}${category} | Leave a 5-Star Review`,
-      description: `Leave a 5-star Google review, message on WhatsApp, or follow ${shopName} on Instagram.`,
+      title: `${shopName}${category} | Share Your Experience`,
+      description: `Share your honest experience, message ${shopName} on WhatsApp, or follow on Instagram.`,
       openGraph: {
         title: `${shopName} - Review & Connect`,
-        description: `Leave a 5-star Google review, message on WhatsApp, or follow ${shopName} on Instagram.`,
+        description: `Share your honest experience, message ${shopName} on WhatsApp, or follow on Instagram.`,
         type: 'website',
         images: card.logo_url ? [{ url: card.logo_url }] : [],
       },
       twitter: {
         card: 'summary',
         title: `${shopName} - Review & Connect`,
-        description: `Leave a 5-star Google review, message on WhatsApp, or follow ${shopName} on Instagram.`,
+        description: `Share your honest experience, message ${shopName} on WhatsApp, or follow on Instagram.`,
         images: card.logo_url ? [card.logo_url] : [],
       },
     };
@@ -58,13 +58,13 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     console.error('generateMetadata error:', error);
     return {
       title: 'Smart Review Card',
-      description: 'Connect with businesses and leave 5-star reviews instantly.',
+      description: 'Connect with businesses and share your honest experience.',
     };
   }
 }
 
 export default async function CardPage(props: PageProps) {
-  const resolvedParams = await Promise.resolve(props.params);
+  const resolvedParams = await props.params;
   const card_code = resolvedParams.card_code;
 
   // Direct Prisma query to fetch the card
@@ -100,6 +100,8 @@ export default async function CardPage(props: PageProps) {
   }
 
   // 2. Expired State
+  // Evaluate expiry per request so cards expire without a separate status update.
+  // eslint-disable-next-line react-hooks/purity
   const isExpired = card.expires_at && new Date(card.expires_at).getTime() < Date.now();
   if (isExpired) {
     return (
@@ -140,10 +142,9 @@ export default async function CardPage(props: PageProps) {
 
   // 4. Configured State -> Render CustomerSmartPage
   // Map Prisma Card to CardData shared type (convert dates to ISO strings, omit password_hash)
-  const cardData: CardData = {
+  const cardData: CustomerCardData = {
     id: card.id,
     card_code: card.card_code,
-    username: card.username,
     is_configured: card.is_configured,
     shop_name: card.shop_name,
     business_category: card.business_category,
@@ -152,7 +153,6 @@ export default async function CardPage(props: PageProps) {
     google_review_url: card.google_review_url,
     whatsapp_url: card.whatsapp_url,
     instagram_url: card.instagram_url,
-    cached_reviews: card.cached_reviews,
     expires_at: card.expires_at ? card.expires_at.toISOString() : null,
     scan_count: card.scan_count,
     review_clicks: card.review_clicks,

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Save, Store, Tag, Sparkles, Star, MessageCircle, Instagram, Loader2 } from 'lucide-react';
+import { X, Save, Store, Tag, Sparkles, Star, MessageCircle, Instagram, Loader2, Image as ImageIcon } from 'lucide-react';
 import { CardData } from '@/types';
 import { toast } from 'sonner';
 
@@ -16,6 +16,7 @@ export default function EditCardModal({ card, onClose, onSaved }: EditCardModalP
     shop_name: card.shop_name || '',
     business_category: card.business_category || '',
     keywords: card.keywords || '',
+    logo_url: card.logo_url || '',
     google_review_url: card.google_review_url || '',
     whatsapp_url: card.whatsapp_url || '',
     instagram_url: card.instagram_url || '',
@@ -55,6 +56,7 @@ export default function EditCardModal({ card, onClose, onSaved }: EditCardModalP
           shop_name: formData.shop_name.trim() || null,
           business_category: formData.business_category.trim() || null,
           keywords: formData.keywords.trim() || null,
+          logo_url: formData.logo_url.trim() || null,
           google_review_url: formData.google_review_url.trim() || null,
           whatsapp_url: formData.whatsapp_url.trim() || null,
           instagram_url: formData.instagram_url.trim() || null,
@@ -168,7 +170,7 @@ export default function EditCardModal({ card, onClose, onSaved }: EditCardModalP
             <div>
               <label htmlFor="keywords" className="label flex items-center gap-1.5">
                 <Sparkles className="h-4 w-4 text-slate-400" />
-                Keywords / Services (comma-separated for AI reviews)
+                Keywords / Services (optional)
               </label>
               <textarea
                 id="keywords"
@@ -180,7 +182,26 @@ export default function EditCardModal({ card, onClose, onSaved }: EditCardModalP
                 className="input-field resize-none"
               />
               <p className="mt-1 text-xs text-slate-400">
-                These keywords help generate customized 5-star AI review recommendations for customers.
+                Used to tailor AI-generated review suggestions for this business.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="logo_url" className="label flex items-center gap-1.5">
+                <ImageIcon className="h-4 w-4 text-slate-400" />
+                Shop Logo URL (optional)
+              </label>
+              <input
+                id="logo_url"
+                type="url"
+                name="logo_url"
+                value={formData.logo_url}
+                onChange={handleChange}
+                placeholder="https://example.com/logo.png"
+                className="input-field font-mono text-xs"
+              />
+              <p className="mt-1 text-xs text-slate-400">
+                Optional HTTPS image URL shown at the top of the customer card page.
               </p>
             </div>
           </div>

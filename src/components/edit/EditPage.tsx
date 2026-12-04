@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -25,6 +25,7 @@ import {
   ExternalLink,
   ShieldCheck,
   TrendingUp,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { CardData, SetupFormData } from '@/types';
 
@@ -118,6 +119,7 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
     shop_name: shopName || '',
     business_category: '',
     keywords: '',
+    logo_url: '',
     google_review_url: '',
     whatsapp_url: '',
     instagram_url: '',
@@ -125,16 +127,13 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   // Ensure initial or current business category is present in the category dropdown
-  const categoryOptions = useMemo(() => {
-    const list = [...BUSINESS_CATEGORIES];
-    if (
-      cardData?.business_category &&
-      !list.some((c) => c.toLowerCase() === cardData.business_category?.toLowerCase())
-    ) {
-      list.unshift(cardData.business_category);
-    }
-    return list;
-  }, [cardData?.business_category]);
+  const categoryOptions = [...BUSINESS_CATEGORIES];
+  if (
+    cardData?.business_category &&
+    !categoryOptions.some((category) => category.toLowerCase() === cardData.business_category?.toLowerCase())
+  ) {
+    categoryOptions.unshift(cardData.business_category);
+  }
 
   // Handle Step 1: Login
   const handleLogin = async (e: React.FormEvent) => {
@@ -181,7 +180,7 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
       }
 
       // Fetch full card data from /api/cards/{card_code}
-      const cardResponse = await fetch(`/api/cards/${cardCode}`, {
+      const cardResponse = await fetch(`/api/cards/${encodeURIComponent(cardCode)}`, {
         headers: {
           Authorization: `Bearer ${receivedToken}`,
         },
@@ -213,6 +212,7 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
         shop_name: fullCard.shop_name || shopName || '',
         business_category: fullCard.business_category || BUSINESS_CATEGORIES[0],
         keywords: fullCard.keywords || '',
+        logo_url: fullCard.logo_url || '',
         google_review_url: fullCard.google_review_url || '',
         whatsapp_url: fullCard.whatsapp_url || '',
         instagram_url: fullCard.instagram_url || '',
@@ -252,13 +252,14 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
       shop_name: formData.shop_name.trim(),
       business_category: formData.business_category || null,
       keywords: formData.keywords.trim() || null,
+      logo_url: (formData.logo_url || '').trim() || null,
       google_review_url: formData.google_review_url.trim(),
       whatsapp_url: formattedWhatsapp || null,
       instagram_url: formattedInstagram || null,
     };
 
     try {
-      const response = await fetch(`/api/cards/${cardCode}`, {
+      const response = await fetch(`/api/cards/${encodeURIComponent(cardCode)}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -553,7 +554,33 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Separate with commas. Helps AI generate tailored 5-star customer reviews.
+                  Separate with commas. Helps AI tailor review suggestions for your business.
+                </p>
+              </div>
+
+              {/* Shop Logo URL (Optional) */}
+              <div>
+                <label className="label" htmlFor="logo_url">
+                  Shop Logo URL <span className="text-xs font-normal text-slate-400">(Optional)</span>
+                </label>
+                <div className="relative">
+                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                    <ImageIcon className="h-4 w-4" />
+                  </div>
+                  <input
+                    id="logo_url"
+                    type="url"
+                    value={formData.logo_url || ''}
+                    onChange={(e) =>
+                      setFormData({ ...formData, logo_url: e.target.value })
+                    }
+                    placeholder="https://example.com/logo.png"
+                    className="input-field pl-10"
+                    disabled={isSaving}
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Optional HTTPS image link displayed at the top of your customer page.
                 </p>
               </div>
 
@@ -580,7 +607,7 @@ export default function EditPage({ cardCode, shopName }: EditPageProps) {
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Customers are redirected here to paste their AI-generated review.
+                  Customers are directed here to share their own honest feedback.
                 </p>
               </div>
 

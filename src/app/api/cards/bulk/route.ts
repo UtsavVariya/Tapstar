@@ -28,6 +28,12 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanPrefix = String(prefix || 'CARD').trim().toUpperCase();
+    if (!/^[A-Z0-9]{1,12}$/.test(cleanPrefix)) {
+      return NextResponse.json(
+        { success: false, error: 'Prefix must be 1 to 12 letters or numbers' },
+        { status: 400 }
+      );
+    }
 
     // Query existing codes and usernames to avoid collisions
     const existingCards = await prisma.card.findMany({
@@ -48,7 +54,7 @@ export async function POST(request: NextRequest) {
       let codeAttempts = 0;
       do {
         codeAttempts++;
-        const length = codeAttempts > 60 ? 6 : 4;
+        const length = codeAttempts > 60 ? 10 : 8;
         cardCode = generateCardCode(cleanPrefix, length).toUpperCase();
       } while (existingCodes.has(cardCode));
       existingCodes.add(cardCode);
@@ -61,7 +67,7 @@ export async function POST(request: NextRequest) {
       existingUsernames.add(username.toLowerCase());
 
       // 3. Generate plain text password and hash
-      const plainPassword = generatePassword(8);
+      const plainPassword = generatePassword(16);
       const password_hash = await hashPassword(plainPassword);
 
       dbRecords.push({

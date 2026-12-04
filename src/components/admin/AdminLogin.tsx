@@ -14,7 +14,7 @@ export default function AdminLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !password.trim()) {
+    if (!username.trim() || !password) {
       setError('Please enter both username and password.');
       return;
     }
@@ -31,7 +31,7 @@ export default function AdminLogin() {
         credentials: 'include',
         body: JSON.stringify({
           username: username.trim(),
-          password: password.trim(),
+          password,
         }),
       });
 
@@ -180,15 +180,13 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        {/* Footer credentials hint */}
+        {/* Credential guidance */}
         <div className="mt-8 rounded-xl bg-slate-50 border border-slate-100 p-3.5 text-center text-xs text-slate-500">
           <div className="flex items-center justify-center gap-1 font-medium text-slate-600 mb-1">
             <Sparkles className="h-3.5 w-3.5 text-brand-500" />
-            <span>Default Test Credentials</span>
+            <span>Administrator sign-in</span>
           </div>
-          <div>
-            Username: <code className="font-mono text-slate-700 bg-slate-200/60 px-1 py-0.5 rounded">admin</code> • Password: <code className="font-mono text-slate-700 bg-slate-200/60 px-1 py-0.5 rounded">admin123</code>
-          </div>
+          <div>Use the credentials configured by your administrator.</div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Nfc, QrCode, Star, MessageCircle, Instagram, ArrowRight, Shield, Zap, BarChart3 } from 'lucide-react';
+import { Nfc, Star, MessageCircle, Instagram, ArrowRight, Shield, Zap, BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function HomePage() {
@@ -36,22 +36,22 @@ export default function HomePage() {
             </span>
           </h1>
           <p className="mx-auto mb-10 max-w-2xl text-lg text-slate-600">
-            One tap or scan — customers leave 5-star Google reviews, connect on WhatsApp,
+            One tap or scan — customers share their experience, connect on WhatsApp,
             and follow your Instagram. All from a single smart card.
           </p>
           <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link href="/admin" className="btn-primary text-base">
               Get Started <ArrowRight className="h-5 w-5" />
             </Link>
-            <Link href="/c/CARD1001" className="btn-secondary text-base">
-              See Demo Card <QrCode className="h-5 w-5" />
+            <Link href="#features" className="btn-secondary text-base">
+              Explore Features <ArrowRight className="h-5 w-5" />
             </Link>
           </div>
         </div>
       </section>
 
       {/* Features */}
-      <section className="mx-auto max-w-6xl px-4 pb-20">
+      <section id="features" className="mx-auto max-w-6xl px-4 pb-20">
         <div className="grid gap-6 md:grid-cols-3">
           <div className="card text-center">
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-100 text-yellow-600">
@@ -59,7 +59,7 @@ export default function HomePage() {
             </div>
             <h3 className="mb-2 text-lg font-bold text-slate-900">AI-Powered Reviews</h3>
             <p className="text-sm text-slate-500">
-              Generate natural 5-star reviews with AI. Customers just tap, copy, and paste on Google.
+              Show 4 ready-to-post 5-star review options or let customers write in their own words.
             </p>
           </div>
           <div className="card text-center">
@@ -112,7 +112,7 @@ export default function HomePage() {
         <div className="grid gap-6 md:grid-cols-4">
           {[
             { icon: Nfc, label: 'NFC + QR', value: 'Dual Mode' },
-            { icon: Star, label: 'AI Reviews', value: '4 Options' },
+            { icon: Star, label: 'Review Drafts', value: 'Your Words' },
             { icon: Shield, label: 'Security', value: 'Rate Limited' },
             { icon: BarChart3, label: 'Analytics', value: 'Real-time' },
           ].map((stat, i) => (

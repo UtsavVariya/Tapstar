@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { headers } from 'next/headers';
 import { prisma } from '@/lib/prisma';
+import { checkRateLimit, getRateLimitKey, RATE_LIMITS } from '@/lib/rate-limit';
 
 const VALID_EVENT_TYPES = [
   'review_click',
@@ -29,7 +31,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cleanCardCode = String(card_code).trim();
+    const cleanCardCode = String(card_code).trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{8,32}$/.test(cleanCardCode)) {
+      return NextResponse.json({ success: false, error: 'Invalid card code' }, { status: 400 });
+    }
     const typedEventType = String(event_type).trim() as TrackEventType;
 
     if (!VALID_EVENT_TYPES.includes(typedEventType)) {
@@ -39,6 +44,20 @@ export async function POST(request: NextRequest) {
           error: `Invalid event_type. Allowed types: ${VALID_EVENT_TYPES.join(', ')}`,
         },
         { status: 400 }
+      );
+    }
+
+    const headerList = await headers();
+    const forwardedFor = headerList.get('x-forwarded-for');
+    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (headerList.get('x-real-ip') || 'unknown');
+    const { allowed, resetInMs } = await checkRateLimit(
+      getRateLimitKey('tracking', clientIp),
+      RATE_LIMITS.tracking
+    );
+    if (!allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many tracking requests. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(resetInMs / 1000)) } }
       );
     }
 
@@ -65,7 +84,7 @@ export async function POST(request: NextRequest) {
       updateData.scan_count = { increment: 1 };
     }
 
-    const userAgent = request.headers.get('user-agent') || null;
+    const userAgent = request.headers.get('user-agent')?.slice(0, 512) || null;
 
     // Increment counter and create event log in a single transaction
     await prisma.$transaction([

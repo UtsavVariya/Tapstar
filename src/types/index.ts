@@ -12,7 +12,6 @@ export interface CardData {
   google_review_url: string | null;
   whatsapp_url: string | null;
   instagram_url: string | null;
-  cached_reviews: string | null;
   expires_at: string | null;
   scan_count: number;
   review_clicks: number;
@@ -21,6 +20,8 @@ export interface CardData {
   created_at: string;
   updated_at: string;
 }
+
+export type CustomerCardData = Omit<CardData, 'username'>;
 
 export interface CardWithPassword extends CardData {
   password_hash: string;
@@ -43,6 +44,7 @@ export interface SetupFormData {
   shop_name: string;
   business_category: string;
   keywords: string;
+  logo_url?: string;
   google_review_url: string;
   whatsapp_url: string;
   instagram_url: string;

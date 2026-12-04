@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+
 }
 
 model Card {
@@ -20,7 +21,6 @@ model Card {
   google_review_url String?
   whatsapp_url      String?
   instagram_url     String?
-  cached_reviews    String?     // JSON string of cached AI reviews
   expires_at        DateTime?
   scan_count        Int         @default(0)
   review_clicks     Int         @default(0)
@@ -30,7 +30,14 @@ model Card {
   updated_at        DateTime    @updatedAt
   events            CardEvent[]
 
-  @@index([card_code])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+
+  @@index([resetAt])
 }
 
 model CardEvent {

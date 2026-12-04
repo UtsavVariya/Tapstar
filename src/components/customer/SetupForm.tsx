@@ -12,10 +12,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   HelpCircle,
-  ExternalLink,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { isValidGoogleReviewUrl, formatWhatsAppUrl, formatInstagramUrl } from '@/lib/utils';
+import {
+  isValidGoogleReviewUrl,
+  isValidLogoUrl,
+  formatWhatsAppUrl,
+  formatInstagramUrl,
+} from '@/lib/utils';
 
 interface SetupFormProps {
   cardCode: string;
@@ -38,12 +43,15 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
   const [shopName, setShopName] = useState('');
   const [businessCategory, setBusinessCategory] = useState(CATEGORIES[0]);
   const [keywords, setKeywords] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
   const [googleReviewUrl, setGoogleReviewUrl] = useState('');
   const [whatsappUrl, setWhatsappUrl] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const showLogoWarning = logoUrl.trim().length > 0 && !isValidLogoUrl(logoUrl.trim());
 
   // Non-blocking warning for Google Review URL format
   const showGoogleWarning =
@@ -78,7 +86,7 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
         ? formatInstagramUrl(instagramUrl.trim())
         : '';
 
-      const response = await fetch(`/api/cards/${cardCode}`, {
+      const response = await fetch(`/api/cards/${encodeURIComponent(cardCode)}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -88,6 +96,7 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
           shop_name: trimmedShopName,
           business_category: businessCategory,
           keywords: keywords.trim(),
+          logo_url: logoUrl.trim() || null,
           google_review_url: trimmedGoogleUrl,
           whatsapp_url: formattedWhatsApp || null,
           instagram_url: formattedInstagram || null,
@@ -193,7 +202,7 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
             </select>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Helps our AI generate reviews that accurately match your business type.
+            Helps customers understand the business they are reviewing.
           </p>
         </div>
 
@@ -217,8 +226,39 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
             />
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Comma-separated services or strengths to mention in AI customer reviews.
+            Helps AI tailor review suggestions for your business.
           </p>
+        </div>
+
+        {/* Shop Logo URL (Optional) */}
+        <div>
+          <label className="label" htmlFor="logo_url">
+            Shop Logo URL <span className="text-xs font-normal text-slate-400">(Optional)</span>
+          </label>
+          <div className="relative">
+            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+              <ImageIcon className="w-4 h-4" />
+            </div>
+            <input
+              id="logo_url"
+              type="url"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              placeholder="https://example.com/logo.png"
+              className={`input-field pl-10 ${
+                showLogoWarning ? 'border-amber-400 focus:border-amber-500' : ''
+              }`}
+              disabled={isLoading}
+            />
+          </div>
+          <p className="mt-1 text-xs text-slate-400">
+            HTTPS image link shown at the top of your customer page (otherwise your shop initial is shown).
+          </p>
+          {showLogoWarning && (
+            <p className="mt-1.5 text-xs text-amber-700">
+              Please use an HTTPS image link (starting with https://).
+            </p>
+          )}
         </div>
 
         {/* Google Review URL */}
@@ -249,7 +289,7 @@ export default function SetupForm({ cardCode, token }: SetupFormProps) {
           <div className="mt-1.5 text-xs text-slate-500 flex items-start gap-1">
             <HelpCircle className="w-3.5 h-3.5 flex-shrink-0 text-slate-400 mt-0.5" />
             <span>
-              Direct review link (e.g., <code className="text-slate-600 bg-slate-100 px-1 py-0.5 rounded">https://search.google.com/local/writereview?placeid=...</code> or <code className="text-slate-600 bg-slate-100 px-1 py-0.5 rounded">https://g.page/r/.../review</code>)
+              Direct review link (e.g., <code className="text-slate-600 bg-slate-100 px-1 py-0.5 rounded">https://share.google/...</code>, <code className="text-slate-600 bg-slate-100 px-1 py-0.5 rounded">https://g.page/r/.../review</code>, or <code className="text-slate-600 bg-slate-100 px-1 py-0.5 rounded">https://search.google.com/local/writereview?placeid=...</code>)
             </span>
           </div>
 

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated } from '@/lib/auth';
 import { getCardUrl } from '@/lib/utils';
+import { safeCardSelect } from '@/lib/safe-card-select';
 
 interface RouteContext {
-  params: {
+  params: Promise<{
     card_code: string;
-  };
+  }>;
 }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
@@ -19,10 +20,12 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       );
     }
 
-    const cardCode = decodeURIComponent(params.card_code).trim();
+    const { card_code } = await params;
+    const cardCode = decodeURIComponent(card_code).trim();
 
     const card = await prisma.card.findUnique({
       where: { card_code: cardCode },
+      select: { id: true },
     });
 
     if (!card) {
@@ -33,7 +36,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     }
 
     // Reset card and remove all card events in a single transaction
-    const [_deleteResult, resetCard] = await prisma.$transaction([
+    const [, resetCard] = await prisma.$transaction([
       prisma.cardEvent.deleteMany({
         where: { card_id: card.id },
       }),
@@ -47,17 +50,17 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           google_review_url: null,
           whatsapp_url: null,
           instagram_url: null,
-          cached_reviews: null,
           is_configured: false,
           scan_count: 0,
           review_clicks: 0,
           whatsapp_clicks: 0,
           instagram_clicks: 0,
         },
+        select: safeCardSelect,
       }),
     ]);
 
-    const { password_hash: _, ...safeCard } = resetCard;
+    const safeCard = resetCard;
 
     const formattedCard = {
       ...safeCard,

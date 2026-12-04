@@ -1,17 +1,30 @@
 import * as jose from 'jose';
 import * as bcrypt from 'bcryptjs';
+import { timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'default-secret-change-me'
-);
+function getJwtSecret(): Uint8Array {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('JWT_SECRET must be configured with at least 32 characters.');
+  }
+  return new TextEncoder().encode(secret);
+}
 
 // ─── Admin Auth ───────────────────────────────────────────────
 
 export async function verifyAdminCredentials(username: string, password: string): Promise<boolean> {
-  const adminUser = process.env.ADMIN_USERNAME || 'admin';
-  const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
-  return username === adminUser && password === adminPass;
+  const adminUser = process.env.ADMIN_USERNAME;
+  const adminPass = process.env.ADMIN_PASSWORD;
+  if (!adminUser || !adminPass || adminPass.length < 16) {
+    throw new Error('ADMIN_USERNAME and an ADMIN_PASSWORD of at least 16 characters are required.');
+  }
+
+  const supplied = Buffer.from(password);
+  const expected = Buffer.from(adminPass);
+  const passwordMatches =
+    supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  return username === adminUser && passwordMatches;
 }
 
 export async function createAdminToken(): Promise<string> {
@@ -19,12 +32,13 @@ export async function createAdminToken(): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('24h')
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 }
 
 export async function verifyAdminToken(token: string): Promise<boolean> {
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jose.jwtVerify(token, JWT_SECRET);
+    const { payload } = await jose.jwtVerify(token, secret);
     return payload.role === 'admin';
   } catch {
     return false;
@@ -55,12 +69,13 @@ export async function createShopkeeperToken(cardCode: string): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('2h')
-    .sign(JWT_SECRET);
+    .sign(getJwtSecret());
 }
 
 export async function verifyShopkeeperToken(token: string): Promise<{ cardCode: string } | null> {
+  const secret = getJwtSecret();
   try {
-    const { payload } = await jose.jwtVerify(token, JWT_SECRET);
+    const { payload } = await jose.jwtVerify(token, secret);
     if (payload.role === 'shopkeeper' && typeof payload.cardCode === 'string') {
       return { cardCode: payload.cardCode };
     }
@@ -73,5 +88,5 @@ export async function verifyShopkeeperToken(token: string): Promise<{ cardCode: 
 // ─── Password Hashing ────────────────────────────────────────
 
 export async function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 10);
+  return bcrypt.hash(password, 12);
 }

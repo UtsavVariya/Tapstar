@@ -14,11 +14,8 @@ import {
   Edit2,
   RotateCcw,
   Trash2,
-  Eye,
-  EyeOff,
   Copy,
   Check,
-  ExternalLink,
   LogOut,
   Layers,
   FileSpreadsheet,
@@ -28,9 +25,19 @@ import {
   FileText,
 } from 'lucide-react';
 import { CardData, BulkGenerateResult } from '@/types';
+import { getCardUrl } from '@/lib/utils';
 import { toast } from 'sonner';
 import QRModal from './QRModal';
 import EditCardModal from './EditCardModal';
+
+const SORT_OPTIONS = ['date', 'scans', 'code', 'name'] as const;
+type SortOption = (typeof SORT_OPTIONS)[number];
+
+function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  const safe = /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
 export default function AdminDashboard() {
   // Navigation Tabs
@@ -44,11 +51,9 @@ export default function AdminDashboard() {
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'unclaimed'>('all');
-  const [sortBy, setSortBy] = useState<'date' | 'scans' | 'code' | 'name'>('date');
+  const [sortBy, setSortBy] = useState<SortOption>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  // Password visibility map (card id -> boolean)
-  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   // Modals
@@ -67,23 +72,25 @@ export default function AdminDashboard() {
   const [bulkPrefix, setBulkPrefix] = useState<string>('CARD');
   const [generatingBulk, setGeneratingBulk] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkGenerateResult['cards'] | null>(null);
+  const [autoDownloadBulkCsv, setAutoDownloadBulkCsv] = useState<boolean>(true);
+  const [bulkCsvSaved, setBulkCsvSaved] = useState<boolean>(false);
+
+  // Warn before leaving/reloading if generated bulk passwords haven't been saved to CSV yet
+  useEffect(() => {
+    if (!bulkResult || bulkResult.length === 0 || bulkCsvSaved) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [bulkResult, bulkCsvSaved]);
 
   // Batch QR Download State
   const [isDownloadingAllQRs, setIsDownloadingAllQRs] = useState(false);
   const [qrDownloadProgress, setQrDownloadProgress] = useState<{ current: number; total: number } | null>(null);
 
-  // Base URL for links
-  const [origin, setOrigin] = useState<string>('');
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setOrigin(window.location.origin);
-    }
-  }, []);
-
-  const getFullUrl = useCallback((cardCode: string) => {
-    const base = origin || 'http://localhost:3000';
-    return `${base}/c/${cardCode}`;
-  }, [origin]);
+  const getFullUrl = useCallback((cardCode: string) => getCardUrl(cardCode), []);
 
   // Fetch Cards
   const fetchCards = useCallback(async (isRefresh = false) => {
@@ -117,20 +124,25 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    fetchCards();
+    const timeoutId = window.setTimeout(() => {
+      void fetchCards();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
   }, [fetchCards]);
 
   // Handle Logout
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/admin', {
+      const response = await fetch('/api/auth/admin', {
         method: 'DELETE',
         credentials: 'include',
       });
+      if (!response.ok) throw new Error(`Logout failed (${response.status})`);
       toast.success('Logged out successfully');
       window.location.reload();
-    } catch {
-      toast.error('Logout failed');
+    } catch (error) {
+      console.error('Admin logout error:', error);
+      toast.error(error instanceof Error ? error.message : 'Logout failed');
     }
   };
 
@@ -199,14 +211,6 @@ export default function AdminDashboard() {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
-  // Toggle Password Reveal
-  const togglePasswordReveal = (cardId: string) => {
-    setRevealedPasswords((prev) => ({
-      ...prev,
-      [cardId]: !prev[cardId],
-    }));
-  };
-
   // Handle Card Reset
   const handleResetConfirm = async () => {
     if (!confirmDialog) return;
@@ -263,6 +267,34 @@ export default function AdminDashboard() {
     }
   };
 
+  // Download Bulk Result as CSV (client-side)
+  const triggerBulkCsvDownload = useCallback(
+    (rowsToExport: BulkGenerateResult['cards'], prefixLabel: string) => {
+      if (!rowsToExport || rowsToExport.length === 0) return;
+
+      const headers = ['Card Code', 'URL', 'Username', 'Password'];
+      const rows = rowsToExport.map((c) => [
+        escapeCsvCell(c.card_code),
+        escapeCsvCell(c.full_url || getFullUrl(c.card_code)),
+        escapeCsvCell(c.username),
+        escapeCsvCell(c.password),
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `smartcard_bulk_${prefixLabel}_${Date.now()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setBulkCsvSaved(true);
+    },
+    [getFullUrl]
+  );
+
   // Handle Bulk Generate
   const handleBulkGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -271,6 +303,7 @@ export default function AdminDashboard() {
       return;
     }
 
+    const cleanPrefix = bulkPrefix.trim().toUpperCase() || 'CARD';
     setGeneratingBulk(true);
     try {
       const res = await fetch('/api/cards/bulk', {
@@ -279,7 +312,7 @@ export default function AdminDashboard() {
         credentials: 'include',
         body: JSON.stringify({
           count: bulkCount,
-          prefix: bulkPrefix.trim().toUpperCase() || 'CARD',
+          prefix: cleanPrefix,
         }),
       });
 
@@ -294,7 +327,17 @@ export default function AdminDashboard() {
 
       if (generated && generated.length > 0) {
         setBulkResult(generated);
-        toast.success(`Successfully generated ${generated.length} new cards!`);
+        setBulkCsvSaved(false);
+        if (autoDownloadBulkCsv) {
+          triggerBulkCsvDownload(generated, cleanPrefix);
+          toast.success(
+            `Generated ${generated.length} cards and saved credentials CSV automatically!`
+          );
+        } else {
+          toast.success(
+            `Successfully generated ${generated.length} new cards — download the CSV now to save passwords.`
+          );
+        }
         // Refresh cards list in background
         fetchCards();
       } else {
@@ -308,29 +351,30 @@ export default function AdminDashboard() {
     }
   };
 
-  // Download Bulk Result as CSV (client-side)
   const downloadBulkCsv = () => {
     if (!bulkResult || bulkResult.length === 0) return;
-
-    const headers = ['Card Code', 'URL', 'Username', 'Password'];
-    const rows = bulkResult.map((c) => [
-      `"${c.card_code}"`,
-      `"${c.full_url || getFullUrl(c.card_code)}"`,
-      `"${c.username}"`,
-      `"${c.password}"`,
-    ]);
-
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `smartcard_bulk_${bulkPrefix}_${Date.now()}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const cleanPrefix = bulkPrefix.trim().toUpperCase() || 'CARD';
+    triggerBulkCsvDownload(bulkResult, cleanPrefix);
     toast.success('Generated cards CSV downloaded');
+  };
+
+  const handleCopyAllBulk = async () => {
+    if (!bulkResult || bulkResult.length === 0) return;
+    const lines = [
+      'Card Code\tURL\tUsername\tPassword',
+      ...bulkResult.map((c) => {
+        const cardUrl = c.full_url || getFullUrl(c.card_code);
+        return `${c.card_code}\t${cardUrl}\t${c.username}\t${c.password}`;
+      }),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(lines);
+      setCopiedCode('bulk-all');
+      toast.success('All generated credentials copied (ready to paste into Excel/Sheets)');
+      setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      toast.error('Could not copy to clipboard — use Download as CSV instead.');
+    }
   };
 
   // Export All Cards CSV (Try API first, fallback to client-side)
@@ -377,20 +421,20 @@ export default function AdminDashboard() {
       ];
 
       const rows = cards.map((c) => [
-        `"${c.card_code || ''}"`,
-        `"${(c.shop_name || '').replace(/"/g, '""')}"`,
-        `"${(c.business_category || '').replace(/"/g, '""')}"`,
-        `"${c.is_configured ? 'Active' : 'Unclaimed'}"`,
-        `"${c.username || ''}"`,
-        `"${getFullUrl(c.card_code)}"`,
-        c.scan_count || 0,
-        c.review_clicks || 0,
-        c.whatsapp_clicks || 0,
-        c.instagram_clicks || 0,
-        `"${(c.google_review_url || '').replace(/"/g, '""')}"`,
-        `"${(c.whatsapp_url || '').replace(/"/g, '""')}"`,
-        `"${(c.instagram_url || '').replace(/"/g, '""')}"`,
-        `"${new Date(c.created_at).toISOString()}"`,
+        escapeCsvCell(c.card_code),
+        escapeCsvCell(c.shop_name),
+        escapeCsvCell(c.business_category),
+        escapeCsvCell(c.is_configured ? 'Active' : 'Unclaimed'),
+        escapeCsvCell(c.username),
+        escapeCsvCell(getFullUrl(c.card_code)),
+        escapeCsvCell(c.scan_count || 0),
+        escapeCsvCell(c.review_clicks || 0),
+        escapeCsvCell(c.whatsapp_clicks || 0),
+        escapeCsvCell(c.instagram_clicks || 0),
+        escapeCsvCell(c.google_review_url),
+        escapeCsvCell(c.whatsapp_url),
+        escapeCsvCell(c.instagram_url),
+        escapeCsvCell(new Date(c.created_at).toISOString()),
       ]);
 
       const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -680,7 +724,12 @@ export default function AdminDashboard() {
                 {/* Sort Option */}
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
+                  onChange={(event) => {
+                    const selectedSort = SORT_OPTIONS.find(
+                      (option) => option === event.target.value
+                    );
+                    if (selectedSort) setSortBy(selectedSort);
+                  }}
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus:border-brand-500 focus:outline-none"
                 >
                   <option value="date">Sort: Date Created</option>
@@ -750,7 +799,7 @@ export default function AdminDashboard() {
                         <th className="px-4 py-3.5">Card Code</th>
                         <th className="px-4 py-3.5">URL</th>
                         <th className="px-4 py-3.5">Username</th>
-                        <th className="px-4 py-3.5">Password</th>
+                        <th className="px-4 py-3.5">Credential</th>
                         <th className="px-4 py-3.5">Shop Name</th>
                         <th className="px-4 py-3.5">Category</th>
                         <th className="px-4 py-3.5">Status</th>
@@ -764,9 +813,6 @@ export default function AdminDashboard() {
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {filteredCards.map((card) => {
                         const fullUrl = getFullUrl(card.card_code);
-                        const isRevealed = revealedPasswords[card.id] || false;
-                        const displayPass = (card as any).password_plain || (card as any).password || `${card.username}2024`;
-
                         return (
                           <tr key={card.id} className="transition-colors hover:bg-slate-50/80">
                             {/* Card Code */}
@@ -801,21 +847,9 @@ export default function AdminDashboard() {
                               {card.username}
                             </td>
 
-                            {/* Password */}
+                            {/* Passwords are deliberately not recoverable from their hashes. */}
                             <td className="px-4 py-3.5 whitespace-nowrap">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-mono text-xs">
-                                  {isRevealed ? displayPass : '••••••••'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => togglePasswordReveal(card.id)}
-                                  className="text-slate-400 hover:text-slate-600"
-                                  title={isRevealed ? 'Hide Password' : 'Show Password'}
-                                >
-                                  {isRevealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                                </button>
-                              </div>
+                              <span className="text-slate-500">Shown once at creation</span>
                             </td>
 
                             {/* Shop Name */}
@@ -927,8 +961,6 @@ export default function AdminDashboard() {
               <div className="grid grid-cols-1 gap-4 lg:hidden">
                 {filteredCards.map((card) => {
                   const fullUrl = getFullUrl(card.card_code);
-                  const isRevealed = revealedPasswords[card.id] || false;
-                  const displayPass = (card as any).password_plain || (card as any).password || `${card.username}2024`;
 
                   return (
                     <div
@@ -992,18 +1024,7 @@ export default function AdminDashboard() {
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-400">Password:</span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-slate-800">
-                              {isRevealed ? displayPass : '••••••••'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => togglePasswordReveal(card.id)}
-                              className="text-slate-400 hover:text-slate-600"
-                            >
-                              {isRevealed ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                            </button>
-                          </div>
+                          <span className="text-slate-500">Shown once at creation</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-slate-400">URL:</span>
@@ -1120,7 +1141,7 @@ export default function AdminDashboard() {
                       <input
                         id="bulk-prefix"
                         type="text"
-                        maxLength={10}
+                        maxLength={12}
                         required
                         value={bulkPrefix}
                         onChange={(e) => setBulkPrefix(e.target.value.toUpperCase())}
@@ -1128,10 +1149,22 @@ export default function AdminDashboard() {
                         className="input-field font-mono uppercase"
                       />
                       <p className="mt-1 text-xs text-slate-400">
-                        Codes will be formatted as {bulkPrefix || 'CARD'}1001, {bulkPrefix || 'CARD'}1002, etc.
+                        Each code includes eight random digits after its prefix.
                       </p>
                     </div>
                   </div>
+
+                  <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoDownloadBulkCsv}
+                      onChange={(e) => setAutoDownloadBulkCsv(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                    />
+                    <span>
+                      <strong className="text-slate-800">Automatically download CSV with passwords</strong> right after generation (recommended—passwords are hashed in the database and cannot be recovered later).
+                    </span>
+                  </label>
 
                   <div className="pt-2">
                     <button
@@ -1161,26 +1194,59 @@ export default function AdminDashboard() {
               <div className="card border-slate-200/80 p-6 space-y-4 animate-fade-in">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                      <CheckCircle className="h-3.5 w-3.5" />
-                      Batch Created Successfully
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        <CheckCircle className="h-3.5 w-3.5" />
+                        Batch Created Successfully
+                      </div>
+                      {bulkCsvSaved ? (
+                        <div className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
+                          <Check className="h-3.5 w-3.5" />
+                          CSV Saved
+                        </div>
+                      ) : (
+                        <div className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          Not Saved Yet — Download CSV Now
+                        </div>
+                      )}
                     </div>
-                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                    <h3 className="mt-1.5 text-lg font-bold text-slate-900">
                       {bulkResult.length} Cards Generated
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Save these credentials now or export to CSV. Password hashes are stored securely.
+                      Keep this CSV safe—only password hashes are stored in the database.
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={downloadBulkCsv}
-                    className="btn-primary py-2.5 text-xs shadow-sm self-start sm:self-auto"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>Download as CSV</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={handleCopyAllBulk}
+                      className="btn-secondary py-2.5 text-xs"
+                    >
+                      {copiedCode === 'bulk-all' ? (
+                        <>
+                          <Check className="h-4 w-4 text-emerald-600" />
+                          <span>Copied All</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4" />
+                          <span>Copy All</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={downloadBulkCsv}
+                      className="btn-primary py-2.5 text-xs shadow-sm"
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>{bulkCsvSaved ? 'Download CSV Again' : 'Download as CSV'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Table of Generated Batch */}
@@ -1225,7 +1291,20 @@ export default function AdminDashboard() {
                               {c.username}
                             </td>
                             <td className="px-4 py-2.5 font-mono font-semibold text-slate-900">
-                              {c.password}
+                              <div className="flex items-center gap-1.5">
+                                <span>{c.password}</span>
+                                <button
+                                  onClick={() => handleCopy(c.password, `bulk-pw-${idx}`)}
+                                  className="text-slate-400 hover:text-slate-700"
+                                  title="Copy Password"
+                                >
+                                  {copiedCode === `bulk-pw-${idx}` ? (
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="h-3 w-3" />
+                                  )}
+                                </button>
+                              </div>
                             </td>
                             <td className="px-4 py-2.5 text-right">
                               <button
