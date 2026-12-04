@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { isAdminAuthenticated, hashPassword } from '@/lib/auth';
 import { generateCardCode, generateUsername, generatePassword, getCardUrl } from '@/lib/utils';
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   try {
     const isAdmin = await isAdminAuthenticated();
@@ -43,9 +45,7 @@ export async function POST(request: NextRequest) {
     const existingCodes = new Set(existingCards.map((c) => c.card_code.toUpperCase()));
     const existingUsernames = new Set(existingCards.map((c) => c.username.toLowerCase()));
 
-    const dbRecords: { card_code: string; username: string; password_hash: string }[] = [];
-    const plainCards: { card_code: string; username: string; password: string; full_url: string }[] = [];
-
+    const pendingCards: { cardCode: string; username: string; plainPassword: string }[] = [];
     let usernameCounter = existingCards.length + 1;
 
     for (let i = 0; i < numCount; i++) {
@@ -66,32 +66,33 @@ export async function POST(request: NextRequest) {
       } while (existingUsernames.has(username.toLowerCase()));
       existingUsernames.add(username.toLowerCase());
 
-      // 3. Generate plain text password and hash
-      const plainPassword = generatePassword(16);
-      const password_hash = await hashPassword(plainPassword);
-
-      dbRecords.push({
-        card_code: cardCode,
+      // 3. Generate plain text password
+      pendingCards.push({
+        cardCode,
         username,
-        password_hash,
-      });
-
-      plainCards.push({
-        card_code: cardCode,
-        username,
-        password: plainPassword,
-        full_url: getCardUrl(cardCode),
+        plainPassword: generatePassword(16),
       });
     }
 
-    // Insert all cards in a transaction
-    await prisma.$transaction(
-      dbRecords.map((record) =>
-        prisma.card.create({
-          data: record,
-        })
-      )
+    const dbRecords = await Promise.all(
+      pendingCards.map(async ({ cardCode, username, plainPassword }) => ({
+        card_code: cardCode,
+        username,
+        password_hash: await hashPassword(plainPassword),
+      }))
     );
+
+    const plainCards = pendingCards.map(({ cardCode, username, plainPassword }) => ({
+      card_code: cardCode,
+      username,
+      password: plainPassword,
+      full_url: getCardUrl(cardCode),
+    }));
+
+    // Insert all cards in a single database round-trip
+    await prisma.card.createMany({
+      data: dbRecords,
+    });
 
     return NextResponse.json(
       {
